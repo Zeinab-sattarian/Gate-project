@@ -82,6 +82,41 @@ PROGRAM main
   ELSIF f_pwr THEN fault_cd := 4;
   END_IF;
 
+  (* ---------- 4. State machine ---------- *)
+  IF fault_any THEN
+    state := 9;
+  ELSE
+    CASE state OF
+      0: IF r_cmd.Q THEN state := 1; END_IF;
+
+      1: IF LS_OPEN THEN
+           state := 2;
+         ELSIF r_cmd.Q THEN
+           state := 4;
+         END_IF;
+
+      2: IF r_cmd.Q THEN
+           state := 3;
+         ELSIF t_auto.Q THEN
+           state := 3;
+         END_IF;
+
+      3: IF beam_blocked THEN
+           state := 1;                          (* safety reversal *)
+         ELSIF LS_CLOSED THEN
+           state := 0;
+         ELSIF r_cmd.Q THEN
+           state := 4;
+         END_IF;
+
+      4: IF r_cmd.Q THEN
+           IF last_dir = 1 THEN state := 3; ELSE state := 1; END_IF;
+         END_IF;
+    END_CASE;
+  END_IF;
+
+  IF state = 1 THEN last_dir := 1; END_IF;
+  IF state = 3 THEN last_dir := 3; END_IF;
 
 
 END_PROGRAM
