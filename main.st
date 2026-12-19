@@ -118,5 +118,27 @@ PROGRAM main
   IF state = 1 THEN last_dir := 1; END_IF;
   IF state = 3 THEN last_dir := 3; END_IF;
 
+  (* ---------- 5. Motor commands with interlock ---------- *)
+  mo := (state = 1) AND (NOT LS_OPEN)   AND (NOT fault_any);
+  mc := (state = 3) AND (NOT LS_CLOSED) AND (NOT fault_any);
+  KM_OPEN  := mo AND (NOT mc);                  (* never both at once *)
+  KM_CLOSE := mc AND (NOT mo);
+
+  (* ---------- 6. Timers ---------- *)
+  t_auto(IN := (state = 2) AND (NOT beam_blocked), PT := T#8s);
+  moving := (state = 1) OR (state = 3);
+  t_trav(IN := moving AND (state = prev_state), PT := T#15s);
+  prev_state := state;
+
+  t_b1(IN := NOT t_b2.Q, PT := T#500ms);
+  t_b2(IN := t_b1.Q,     PT := T#500ms);
+  blink   := t_b1.Q;
+  prewarn := (state = 2) AND (t_auto.ET > T#6s);
+
+  (* ---------- 7. Lamps and status ---------- *)
+  HL_WARN := (moving OR prewarn) AND blink AND (NOT fault_any);
+  HL_FLT  := fault_any;
+  ST_STATE   := state;
+  FAULT_CODE := fault_cd;
 
 END_PROGRAM
